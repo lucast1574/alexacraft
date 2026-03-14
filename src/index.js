@@ -1,30 +1,50 @@
 require('dotenv').config();
 const express = require('express');
-const ngrok = require('ngrok');
 const app = express();
 const routes = require('./routes');
+// Importante: El require de cerebro ya inicializa el objeto
+const { botControl } = require('./cerebro');
 
-const { SERVER_PORT, NGROK_TOKEN } = process.env;
+const { SERVER_PORT } = process.env;
 
+// Middleware
+app.use(express.json());
 app.use('/alexa', routes);
 
-const start = async () => {
-    try {
-        const port = SERVER_PORT || 3000;
-        app.listen(port, () => {
-            console.log(`[SYS] API de Control en puerto ${port}`);
-        });
+// Ruta de salud (Para probar en el navegador)
+app.get('/', (req, res) => {
+    res.send('Servidor Express activo. Esperando órdenes de Alexa...');
+});
 
-        if (NGROK_TOKEN) {
-            const url = await ngrok.connect({
-                authtoken: NGROK_TOKEN,
-                addr: port
-            });
-            console.log(`\n🚀 URL PARA VOICE MONKEY: ${url}/alexa/[comando]\n`);
+/**
+ * Función de arranque
+ */
+function startServer() {
+    const port = parseInt(SERVER_PORT) || 3000;
+
+    const server = app.listen(port, '0.0.0.0', () => {
+        console.log("\n=============================================");
+        console.log(`🚀 SERVIDOR EXPRESS ACTIVO`);
+        console.log(`🌐 Escuchando en: http://localhost:${port}`);
+        console.log(`🤖 ESTADO: Esperando comando de Alexa...`);
+        console.log("=============================================\n");
+    });
+
+    // Manejo de errores para que no muera en silencio
+    server.on('error', (err) => {
+        if (err.code === 'EADDRINUSE') {
+            console.error(`[FATAL] El puerto ${port} está ocupado. Usa 'taskkill /f /im node.exe'`);
+        } else {
+            console.error(`[ERROR]`, err);
         }
-    } catch (err) {
-        console.error("[FATAL] Error en el arranque:", err);
-    }
-};
+        process.exit(1);
+    });
+}
 
-start();
+// Ejecutamos
+startServer();
+
+// Esto mantiene el proceso vivo incluso si hay un error menor
+process.on('uncaughtException', (err) => {
+    console.error('[CRITICAL] Error no esperado:', err);
+});

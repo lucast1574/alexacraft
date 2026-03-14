@@ -3,11 +3,16 @@ const router = express.Router();
 const { botControl } = require('./cerebro');
 
 router.get('/entra', (req, res) => {
-    botControl.spawn({
+    const exito = botControl.spawn({
         port: process.env.MC_PORT,
         username: process.env.MC_USERNAME
     });
-    res.send("Orden de entrada enviada.");
+    
+    if (exito) {
+        res.send("Orden de entrada enviada. Alexa se está conectando...");
+    } else {
+        res.send("Alexa ya está en el juego o intentando conectar.");
+    }
 });
 
 router.get('/ven', (req, res) => {
